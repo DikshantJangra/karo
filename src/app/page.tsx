@@ -29,7 +29,8 @@ export default function Home() {
   const [activeNewCell, setActiveNewCell] = useState<string | null>(null);
   const [editingCell, setEditingCell] = useState<{ rowIndex: number; cellName: keyof NewRowData } | null>(null);
   const [editingValue, setEditingValue] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
   // Auth check
@@ -47,7 +48,6 @@ export default function Home() {
 
   // Data fetching
   const fetchTasks = async () => {
-    setIsLoading(true);
     const { data, error } = await supabase
       .from('tasks')
       .select('id, samay, karya, notes, tags ( name )')
@@ -84,7 +84,7 @@ export default function Home() {
 
   const handleSave = async () => {
     if (Object.values(newRow).some(val => val)) {
-      setIsLoading(true);
+      setIsSaving(true);
       setUpdateError(null);
       const tagsArray = newRow.tag.split(',').map(t => t.trim()).filter(Boolean);
       const { error } = await supabase.rpc('create_task_with_tags', {
@@ -99,14 +99,14 @@ export default function Home() {
       } else {
         await fetchTasks();
       }
-      setIsLoading(false);
+      setIsSaving(false);
     }
     setNewRow({ samay: "", karya: "", notes: "", tag: "" });
   };
 
   const handleUpdate = async () => {
     if (!editingCell) return;
-    setIsLoading(true);
+    setIsSaving(true);
     setUpdateError(null);
 
     const { rowIndex, cellName } = editingCell;
@@ -135,7 +135,7 @@ export default function Home() {
 
     setEditingCell(null);
     setEditingValue("");
-    setIsLoading(false);
+    setIsSaving(false);
   };
 
   const getTagColor = (tag: string) => {
@@ -166,10 +166,11 @@ export default function Home() {
             </div>
           )}
 
-          {isLoading && <p>Loading...</p>}
+          {isLoading && <p role="status" className="sr-only">Loading tasks…</p>}
+          {isSaving && <p role="status">Saving…</p>}
 
           <div className="overflow-x-auto w-full">
-            <table className="table-fixed text-center w-full">
+            <table aria-busy={isLoading} className="table-fixed text-center w-full">
             <thead>
               <tr>
                 <th className="px-5 pt-5 py-2 w-28">Tag</th>
@@ -178,7 +179,19 @@ export default function Home() {
                 <th className="px-5 pt-5 py-2 w-10"><CgNotes /></th>
               </tr>
             </thead>
-            <tbody>
+            {isLoading && (
+              <tbody aria-hidden="true">
+                {[0, 1, 2, 3].map((row) => (
+                  <tr key={row}>
+                    <td className="px-5 py-2"><div className="task-placeholder h-5 rounded-full" /></td>
+                    <td className="px-5 py-2"><div className="task-placeholder h-4 rounded" /></td>
+                    <td className="px-5 py-2"><div className="task-placeholder h-4 rounded" /></td>
+                    <td className="px-5 py-2"><div className="task-placeholder size-4 rounded" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
+            <tbody hidden={isLoading}>
               {rows.map((row, rowIndex) => (
                 <tr key={row.id} className="text-center">
                   {(['tag', 'samay', 'karya', 'notes'] as const).map((cellName) => (
